@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnlineGame · 星光冲刺</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0c1225;color:#f0f5ff}
+body{min-height:100svh;margin:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at top,#223669,transparent 70%)}
+main{width:min(100%,390px)} .tag{margin:0;color:#a9bffa;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase} h1{margin:.2rem 0;font-size:clamp(2rem,8vw,3rem)} .desc,#status{color:#c4d1f0;margin:.5rem 0 1rem}
+.stats{display:flex;gap:8px;margin-bottom:10px}.stats span{flex:1;background:#172346;padding:8px 12px;border-radius:10px;font-variant-numeric:tabular-nums}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:7px;background:#101a35;border:1px solid #40578c;border-radius:14px}
+.cell{display:grid;place-items:center;aspect-ratio:1;background:#253458;border-radius:6px;font-size:clamp(1rem,5vw,1.6rem)} .player{background:#b6f5ed;color:#123535}.star{color:#ffd774;background:#3b3853}
+button{font:inherit;font-weight:700;border:0;border-radius:9px;cursor:pointer;min-height:44px;background:#b6f5ed;color:#102d32} button:focus-visible{outline:3px solid #ffd774;outline-offset:3px} button:disabled{opacity:.42;cursor:default} #start{width:100%;margin-top:12px}
+.pad{display:grid;grid-template-columns:repeat(3,48px);justify-content:center;gap:5px}.pad button{background:#25375e;color:#ebf3ff;touch-action:manipulation}.up{grid-column:2}.left{grid-column:1}
+#status{min-height:1.5em;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">OnlineGame / Prototype 01</p>
+<h1>星光冲刺</h1>
+<p class="desc">30 秒内尽量多捡星星。用方向键、WASD 或屏幕按钮移动。</p>
+<div class="stats"><span>得分 <strong id="score">0</strong></span><span>剩余 <strong id="time">30</strong> 秒</span></div>
+<div id="board" role="img" aria-label="7×7 游戏棋盘"></div>
+<button id="start" type="button">开始游戏</button>
+<p id="status" role="status">准备好就开始。</p>
+<div class="pad" aria-label="移动控制">
+<button class="up" data-dir="up" aria-label="上" type="button">↑</button>
+<button class="left" data-dir="left" aria-label="左" type="button">←</button>
+<button data-dir="down" aria-label="下" type="button">↓</button>
+<button data-dir="right" aria-label="右" type="button">→</button>
+</div>
+</main>
+<script>
+"use strict";
+const SIZE=7, SECONDS=30, center=24;
+const byId=(id)=>document.getElementById(id);
+const board=byId("board"), start=byId("start"), status=byId("status");
+const controls=[...document.querySelectorAll("[data-dir]")];
+const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const keys={arrowup:"up",w:"up",arrowdown:"down",s:"down",arrowleft:"left",a:"left",arrowright:"right",d:"right"};
+const cells=Array.from({length:SIZE*SIZE},()=>{
+  const cell=document.createElement("div");
+  board.appendChild(cell);
+  return cell;
+});
+let player=center, star=10, score=0, deadline=0, timer, running=false;
+function draw(){
+  cells.forEach((cell,i)=>{
+    cell.className="cell"+(i===player?" player":i===star?" star":"");
+    cell.textContent=i===player?"◆":i===star?"★":"";
+  });
+  byId("score").textContent=score;
+  board.setAttribute("aria-label",`玩家第 ${1+Math.floor(player/SIZE)} 行第 ${1+player%SIZE} 列，星星第 ${1+Math.floor(star/SIZE)} 行第 ${1+star%SIZE} 列`);
+}
+function spawn(){
+  const index=Math.floor(Math.random()*(cells.length-1));
+  star=index>=player?index+1:index;
+}
+function tick(){
+  const remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+  byId("time").textContent=remaining;
+  if(remaining>0)return;
+  running=false;
+  clearInterval(timer);
+  start.disabled=false;
+  start.textContent="再玩一次";
+  controls.forEach((button)=>{button.disabled=true});
+  status.textContent=`时间到！你捡到了 ${score} 颗星星。`;
+}
+function move(dir){
+  if(!running)return;
+  if(performance.now()>=deadline){tick();return;}
+  const [dx,dy]=dirs[dir];
+  const x=player%SIZE+dx,y=Math.floor(player/SIZE)+dy;
+  if(x<0||x>=SIZE||y<0||y>=SIZE)return;
+  player=y*SIZE+x;
+  if(player===star){score++;spawn();}
+  draw();
+}
+start.addEventListener("click",()=>{
+  if(running)return;
+  running=true;player=center;score=0;spawn();
+  deadline=performance.now()+SECONDS*1000;
+  start.disabled=true;
+  controls.forEach((button)=>{button.disabled=false});
+  status.textContent="去捡星星吧！";
+  draw();tick();
+  timer=setInterval(tick,100);
+});
+controls.forEach((button)=>{
+  button.disabled=true;
+  button.addEventListener("click",()=>move(button.dataset.dir));
+});
+document.addEventListener("keydown",(event)=>{
+  if(!running||event.altKey||event.ctrlKey||event.metaKey)return;
+  const dir=keys[event.key.toLowerCase()];
+  if(!dir)return;
+  event.preventDefault();
+  move(dir);
+});
+draw();
+</script>
+</body>
+</html>
